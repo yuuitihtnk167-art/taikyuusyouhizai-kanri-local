@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>パソコン管理</title>
+    <meta name="theme-color" content="#1f2933" />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="icon" href="../icons/icon-192.png" type="image/png" />
+    <link rel="apple-touch-icon" href="../icons/icon-192.png" />
+    <link rel="stylesheet" href="../style.css" />
+  </head>
+  <body class="dashboard-body" data-timeline-mode="visible">
+    <main class="app dashboard-app">
+      <header class="app-header dashboard-header">
+        <div class="dashboard-title">
+          <div class="dashboard-title-row">
+            <h1>パソコン管理</h1>
+            <button id="back-button" type="button" class="ghost-button">戻る</button>
+          </div>
+          <p class="subtitle">パーツの月割りコスト管理</p>
+        </div>
+        <section class="summary-panel" aria-label="集計">
+          <div class="summary-item summary-item-primary">
+            <span class="summary-label">現在の月額合計</span>
+            <strong id="summary-monthly">¥0 /月</strong>
+          </div>
+          <div class="summary-item">
+            <span class="summary-label">総購入額(現在使用中)</span>
+            <strong id="summary-total">¥0</strong>
+          </div>
+          <div class="summary-item">
+            <span class="summary-label">登録数</span>
+            <strong id="summary-count">0 件</strong>
+          </div>
+        </section>
+        <div class="dashboard-actions">
+          <button id="create-button" type="button" class="primary-button">新規登録</button>
+          <div id="category-filter" class="category-filter" aria-label="分類フィルター"></div>
+        </div>
+      </header>
+
+      <section class="panel timeline-panel" aria-labelledby="list-title">
+        <h2 id="list-title">ライフサイクル年表</h2>
+        <p id="auth-error" class="form-error"></p>
+        <div id="item-list" class="timeline-shell"></div>
+      </section>
+
+      <section class="pc-management-launch" aria-label="非表示パーツ">
+        <a class="pc-management-button" href="hidden.html">非表示パーツ</a>
+        <button id="help-button" type="button" class="pc-management-button help-button">ヘルプ</button>
+      </section>
+    </main>
+
+    <dialog id="help-dialog" class="help-dialog">
+      <article class="help-dialog-card">
+        <div class="help-dialog-header">
+          <h2>ヘルプ</h2>
+          <button id="help-close-button" type="button" class="ghost-button">閉じる</button>
+        </div>
+
+        <section class="help-section" aria-labelledby="help-legend-title">
+          <h3 id="help-legend-title">帯の凡例</h3>
+          <div class="timeline-legend help-legend" aria-label="帯の色の凡例">
+            <span class="legend-item"><span class="legend-band category-pc-main"></span>メインPC</span>
+            <span class="legend-item"><span class="legend-band category-pc-sub"></span>サブPC</span>
+            <span class="legend-item"><span class="legend-band legend-overused"></span>濃い部分は使用年数超過</span>
+            <span class="legend-item"><span class="legend-band legend-unused"></span>無色部分は使用年数に達しなかった期間</span>
+          </div>
+        </section>
+
+        <section class="help-section" aria-labelledby="help-concept-title">
+          <h3 id="help-concept-title">このアプリのコンセプト</h3>
+          <p>このアプリは、パソコンを本体単位ではなく、CPU、GPU、メモリ、ストレージ、電源、モニターなどのパーツ単位で管理するためのツールです。</p>
+          <p>パーツごとに購入日、購入価格、使用年数、使用終了日を記録し、それぞれをライフサイクル年表の帯として表示します。これにより、どのパーツをいつ購入し、いつ頃まで使う予定なのかをひと目で確認できます。</p>
+          <p>パーツ単位で交換・増設するため、各パーツごとの月額コストや使用期間が把握しづらくなるので、個別に管理することで、次に交換すべき部品や、長く使えている部品を判断しやすくします。</p>
+          <p>メインPCとサブPCで帯の色を分けることで、複数のパソコンに使っているパーツを混同せずに管理できます。</p>
+        </section>
+      </article>
+    </dialog>
+
+    <dialog id="item-dialog" class="item-name-dialog">
+      <article class="item-name-dialog-card">
+        <h2 id="dialog-item-name"></h2>
+        <p id="dialog-item-meta" class="dialog-item-meta"></p>
+        <div class="dialog-actions">
+          <button id="dialog-edit-button" type="button" class="primary-button">編集</button>
+          <button id="dialog-delete-button" type="button" class="danger-button">削除</button>
+          <button id="dialog-close-button" type="button" class="ghost-button">閉じる</button>
+        </div>
+      </article>
+    </dialog>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

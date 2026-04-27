@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>一覧 | 月額家電簿</title>
+    <meta name="theme-color" content="#1f2933" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icons/icon-192.png" type="image/png" />
+    <link rel="apple-touch-icon" href="icons/icon-192.png" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body class="dashboard-body">
+    <main class="app dashboard-app">
+      <header class="app-header dashboard-header">
+        <div class="dashboard-title">
+          <div class="dashboard-title-row">
+            <h1>月額家電簿</h1>
+            <div class="dashboard-title-actions">
+              <button id="backup-button" type="button" class="ghost-button" hidden>保存</button>
+              <button id="restore-button" type="button" class="ghost-button" hidden>復元</button>
+              <button id="logout-button" type="button" class="ghost-button">ログアウト</button>
+            </div>
+          </div>
+          <p class="subtitle">耐久消費財の月割りコスト管理</p>
+        </div>
+        <section class="summary-panel" aria-label="集計">
+          <div class="summary-item summary-item-primary">
+            <span class="summary-label">現在の月額合計</span>
+            <strong id="summary-monthly-cost">¥0 /月</strong>
+          </div>
+          <div class="summary-item">
+            <span class="summary-label">総購入額(現在使用中)</span>
+            <strong id="summary-purchase-total">¥0</strong>
+          </div>
+          <div class="summary-item">
+            <span class="summary-label">登録数</span>
+            <strong id="summary-item-count">0 件</strong>
+          </div>
+        </section>
+        <div class="dashboard-actions">
+          <button id="create-button" type="button" class="primary-button">新規登録</button>
+          <div id="category-filter" class="category-filter" aria-label="分類フィルター"></div>
+        </div>
+      </header>
+
+      <section class="panel timeline-panel" aria-labelledby="list-title">
+        <h2 id="list-title">ライフサイクル年表</h2>
+        <p id="auth-error" class="form-error"></p>
+        <div id="item-list" class="timeline-shell"></div>
+      </section>
+
+      <section class="pc-management-launch" aria-label="パソコン管理">
+        <a class="pc-management-button" href="hidden.html">非表示商品</a>
+        <a class="pc-management-button" href="pc-management/index.html">パソコン管理</a>
+        <button id="help-button" type="button" class="pc-management-button help-button">ヘルプ</button>
+      </section>
+    </main>
+
+    <dialog id="help-dialog" class="help-dialog">
+      <article class="help-dialog-card">
+        <div class="help-dialog-header">
+          <h2>ヘルプ</h2>
+          <button id="help-close-button" type="button" class="ghost-button">閉じる</button>
+        </div>
+
+        <section class="help-section" aria-labelledby="help-legend-title">
+          <h3 id="help-legend-title">帯の凡例</h3>
+          <div class="timeline-legend help-legend" aria-label="帯の色の凡例">
+            <span class="legend-item"><span class="legend-band category-information_device"></span>情報機器</span>
+            <span class="legend-item"><span class="legend-band category-smartphone"></span>スマホ</span>
+            <span class="legend-item"><span class="legend-band category-audio_visual"></span>映像・音響</span>
+            <span class="legend-item"><span class="legend-band category-air_conditioning"></span>空調家電</span>
+            <span class="legend-item"><span class="legend-band category-living_appliance"></span>生活家電</span>
+            <span class="legend-item"><span class="legend-band category-cooking_appliance"></span>調理家電</span>
+            <span class="legend-item"><span class="legend-band category-beauty_health"></span>美容・健康</span>
+            <span class="legend-item"><span class="legend-band category-car"></span>自動車</span>
+            <span class="legend-item"><span class="legend-band category-other"></span>その他</span>
+            <span class="legend-item"><span class="legend-band legend-overused"></span>濃い部分は使用年数超過</span>
+            <span class="legend-item"><span class="legend-band legend-unused"></span>無色部分は使用年数に達しなかった期間</span>
+          </div>
+        </section>
+
+        <section class="help-section" aria-labelledby="help-concept-title">
+          <h3 id="help-concept-title">このアプリのコンセプト</h3>
+          <p>このアプリは、家電や自動車など耐久消費財の購入日・購入金額・使用年数などを記録し、いつまで使う予定か、どれくらいの月額コストで使えているかを見える化するための管理ツールです。</p>
+          <p>単に購入履歴を残すだけでなく、使用期間を年表で確認することで、買い替え時期の目安や、予定より早く使えなくなったものを把握しやすくします。</p>
+          <p>月額換算のコストや使用終了後の期間を確認することで、次回購入時の判断材料と月額コストの把握をすることに活用できます。</p>
+        </section>
+      </article>
+    </dialog>
+
+    <dialog id="item-name-dialog" class="item-name-dialog">
+      <article class="item-name-dialog-card">
+        <h2 id="dialog-item-name"></h2>
+        <p id="dialog-item-meta" class="dialog-item-meta"></p>
+        <div class="dialog-actions">
+          <button id="dialog-edit-button" type="button" class="primary-button">編集</button>
+          <button id="dialog-delete-button" type="button" class="danger-button">削除</button>
+          <button id="dialog-close-button" type="button" class="ghost-button">閉じる</button>
+        </div>
+      </article>
+    </dialog>
+    <script type="module" src="js/list.js"></script>
+  </body>
+</html>

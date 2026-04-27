@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>開始 | 月額家電簿 ローカル版</title>
+    <meta name="theme-color" content="#2563eb" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icons/icon-192.png" type="image/png" />
+    <link rel="apple-touch-icon" href="icons/icon-192.png" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body class="login-page">
+    <main class="app login-app">
+      <header class="app-header login-brand">
+        <h1>月額家電簿</h1>
+      </header>
+
+      <section class="panel auth-panel intro-panel" aria-labelledby="auth-title">
+        <h2 id="auth-title">このアプリについて</h2>
+        <p>
+          家電や自動車など耐久消費財の購入日・購入金額・使用年数などを記録し、いつまで使う予定か、どれくらいの月額コストで使えているかを見える化するための管理ツールです。
+        </p>
+        <p>
+          使用期間を年表で確認することで、買い替え時期の目安や、予定より早く使えなくなったものを把握しやすくします。
+        </p>
+        <h3>ローカル保存について</h3>
+        <p>
+          このスマホのブラウザ内に保存されます。機種変更、ブラウザのデータ削除、プライベートブラウズではデータが失われる場合があります。必ず保存をタップしてバックアップしてください。
+        </p>
+        <p id="auth-error" class="form-error"></p>
+        <div class="form-actions auth-actions">
+          <button id="local-mode-button" class="primary-button" type="button">開始する</button>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="js/login.js"></script>
+  </body>
+</html>

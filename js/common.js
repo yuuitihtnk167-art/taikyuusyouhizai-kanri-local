@@ -1,0 +1,428 @@
+export const LOCAL_DURABLE_ITEMS_STORE = "durableGoodsItems";
+export const LOCAL_PC_ITEMS_STORE = "pcItems";
+export const DEFAULT_CATEGORY = "other";
+export const PC_MODEL_PREFIX = "[pcManagement]";
+export const PC_PART_MEMO_PREFIX = "[pcPart]";
+
+const LOCAL_DB_NAME = "monthlyApplianceBookLocalOnly";
+const LOCAL_DB_VERSION = 1;
+const LOCAL_BACKUP_APP_NAME = "月額家電簿";
+const LOCAL_BACKUP_VERSION = 1;
+
+export const CATEGORY_OPTIONS = [
+  { value: "information_device", label: "情報機器" },
+  { value: "smartphone", label: "スマホ" },
+  { value: "audio_visual", label: "映像・音響" },
+  { value: "air_conditioning", label: "空調家電" },
+  { value: "living_appliance", label: "生活家電" },
+  { value: "cooking_appliance", label: "調理家電" },
+  { value: "beauty_health", label: "美容・健康" },
+  { value: "car", label: "自動車" },
+  { value: "other", label: "その他" },
+];
+
+const LEGACY_CATEGORY_MAP = {
+  home_appliance: "living_appliance",
+  tv: "audio_visual",
+  washing_machine: "living_appliance",
+  car: "car",
+  pc: "information_device",
+};
+
+export function registerServiceWorker() {
+  if (!("serviceWorker" in navigator)) return;
+  let isReloadingForUpdate = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (isReloadingForUpdate) return;
+    isReloadingForUpdate = true;
+    window.location.reload();
+  });
+
+  window.addEventListener("load", async () => {
+    try {
+      const registration = await navigator.serviceWorker.register(new URL("../service-worker.js", import.meta.url), {
+        scope: "../",
+      });
+      await registration.update();
+    } catch (_error) {
+      // Service Worker registration failure is non-fatal.
+    }
+  });
+}
+
+export function isLocalMode() {
+  return true;
+}
+
+export function exitLocalMode() {
+  // This app is local-only, so there is no remote session to end.
+}
+
+export async function enterLocalMode() {
+  await ensureLocalStorageReady();
+}
+
+export function onAuthChanged(callback) {
+  queueMicrotask(() => callback({ uid: "local" }));
+  return () => {};
+}
+
+export async function logout() {
+  return null;
+}
+
+export function isIndexedDbSupported() {
+  return typeof indexedDB !== "undefined";
+}
+
+function indexedDbUnavailableError() {
+  return new Error("このブラウザではローカル保存を利用できません。");
+}
+
+function requestToPromise(request) {
+  return new Promise((resolve, reject) => {
+    request.addEventListener("success", () => resolve(request.result));
+    request.addEventListener("error", () => reject(request.error ?? indexedDbUnavailableError()));
+  });
+}
+
+function createLocalStores(database) {
+  for (const storeName of [LOCAL_DURABLE_ITEMS_STORE, LOCAL_PC_ITEMS_STORE]) {
+    if (!database.objectStoreNames.contains(storeName)) {
+      database.createObjectStore(storeName, { keyPath: "id" });
+    }
+  }
+}
+
+function openLocalDatabase() {
+  if (!isIndexedDbSupported()) {
+    return Promise.reject(indexedDbUnavailableError());
+  }
+
+  return new Promise((resolve, reject) => {
+    let request;
+    try {
+      request = indexedDB.open(LOCAL_DB_NAME, LOCAL_DB_VERSION);
+    } catch (error) {
+      reject(error);
+      return;
+    }
+    request.addEventListener("upgradeneeded", () => createLocalStores(request.result));
+    request.addEventListener("success", () => resolve(request.result));
+    request.addEventListener("error", () => reject(request.error ?? indexedDbUnavailableError()));
+  });
+}
+
+export async function ensureLocalStorageReady() {
+  const database = await openLocalDatabase();
+  database.close();
+}
+
+async function withLocalStore(storeName, mode, callback) {
+  const database = await openLocalDatabase();
+  try {
+    return await new Promise((resolve, reject) => {
+      const transaction = database.transaction(storeName, mode);
+      const store = transaction.objectStore(storeName);
+      let callbackResult;
+
+      transaction.addEventListener("complete", () => resolve(callbackResult));
+      transaction.addEventListener("error", () => reject(transaction.error ?? indexedDbUnavailableError()));
+      transaction.addEventListener("abort", () => reject(transaction.error ?? indexedDbUnavailableError()));
+
+      try {
+        callbackResult = callback(store);
+      } catch (error) {
+        transaction.abort();
+        reject(error);
+      }
+    });
+  } finally {
+    database.close();
+  }
+}
+
+export async function loadLocalRecords(storeName) {
+  return withLocalStore(storeName, "readonly", (store) => requestToPromise(store.getAll()));
+}
+
+export async function loadLocalRecord(storeName, recordId) {
+  return withLocalStore(storeName, "readonly", (store) => requestToPromise(store.get(recordId)));
+}
+
+export async function saveLocalRecord(storeName, record) {
+  if (!record?.id) {
+    throw new Error("ローカル保存するデータのIDがありません。");
+  }
+  await withLocalStore(storeName, "readwrite", (store) => {
+    store.put(record);
+  });
+}
+
+export async function removeLocalRecord(storeName, recordId) {
+  await withLocalStore(storeName, "readwrite", (store) => {
+    store.delete(recordId);
+  });
+}
+
+export async function replaceLocalRecords(storeName, records) {
+  await withLocalStore(storeName, "readwrite", (store) => {
+    store.clear();
+    for (const record of records) {
+      store.put(record);
+    }
+  });
+}
+
+export async function createLocalBackupData() {
+  return {
+    app: LOCAL_BACKUP_APP_NAME,
+    version: LOCAL_BACKUP_VERSION,
+    exportedAt: new Date().toISOString(),
+    durableGoodsItems: await loadLocalRecords(LOCAL_DURABLE_ITEMS_STORE),
+    pcItems: await loadLocalRecords(LOCAL_PC_ITEMS_STORE),
+  };
+}
+
+function validateBackupRecordIds(records, label) {
+  for (const record of records) {
+    if (!record || typeof record !== "object" || !record.id) {
+      throw new Error(`${label}のバックアップ形式が正しくありません。`);
+    }
+  }
+}
+
+export function parseLocalBackupText(text) {
+  let backup;
+  try {
+    backup = JSON.parse(text);
+  } catch (_error) {
+    throw new Error("バックアップファイルを読み込めません。JSON形式を確認してください。");
+  }
+
+  if (!backup || typeof backup !== "object") {
+    throw new Error("バックアップファイルの形式が正しくありません。");
+  }
+  if (backup.app !== LOCAL_BACKUP_APP_NAME || Number(backup.version) !== LOCAL_BACKUP_VERSION) {
+    throw new Error("このアプリのバックアップファイルではないか、対応していないバージョンです。");
+  }
+  if (!Array.isArray(backup.durableGoodsItems) || !Array.isArray(backup.pcItems)) {
+    throw new Error("バックアップファイルに必要なデータが含まれていません。");
+  }
+
+  validateBackupRecordIds(backup.durableGoodsItems, "通常家電");
+  validateBackupRecordIds(backup.pcItems, "パソコン管理");
+  return backup;
+}
+
+export async function restoreLocalBackupData(backup) {
+  await replaceLocalRecords(LOCAL_DURABLE_ITEMS_STORE, backup.durableGoodsItems);
+  await replaceLocalRecords(LOCAL_PC_ITEMS_STORE, backup.pcItems);
+}
+
+export function formatCurrency(value) {
+  return new Intl.NumberFormat("ja-JP", {
+    style: "currency",
+    currency: "JPY",
+    maximumFractionDigits: 0,
+  }).format(value);
+}
+
+export function normalizeCategory(value) {
+  const normalizedValue = String(value ?? "");
+  const mappedValue = LEGACY_CATEGORY_MAP[normalizedValue] ?? normalizedValue;
+  return CATEGORY_OPTIONS.some((category) => category.value === mappedValue) ? mappedValue : DEFAULT_CATEGORY;
+}
+
+export function getCategoryLabel(value) {
+  const normalizedValue = normalizeCategory(value);
+  return CATEGORY_OPTIONS.find((category) => category.value === normalizedValue)?.label ?? "その他";
+}
+
+function parsePrefixedJson(value, prefix) {
+  const text = String(value ?? "");
+  if (!text.startsWith(prefix)) return null;
+  const jsonText = text.slice(prefix.length);
+  try {
+    return JSON.parse(jsonText);
+  } catch (_error) {
+    try {
+      return JSON.parse(jsonText.replace(/("[^"]+"\s*:\s*"[^"]*")\.(\s*"[^"]+"\s*:)/g, "$1,$2"));
+    } catch (_fallbackError) {
+      return null;
+    }
+  }
+}
+
+export function decodePcPartMemo(value) {
+  return parsePrefixedJson(value, PC_PART_MEMO_PREFIX);
+}
+
+export function decodePcManagementModel(value) {
+  return parsePrefixedJson(value, PC_MODEL_PREFIX);
+}
+
+export function isPcManagementItem(item) {
+  return item?.sourceType === "pcManagement" || Boolean(decodePcManagementModel(item?.model));
+}
+
+export function pcPartMemoDisplayText(value) {
+  const decoded = decodePcPartMemo(value);
+  if (!decoded) return String(value ?? "");
+  const partName = String(decoded.partName ?? "").trim();
+  const memo = String(decoded.memo ?? "").trim();
+  if (partName && memo) return `${partName} / ${memo}`;
+  return partName || memo || "PCパーツ";
+}
+
+export function pcManagementModelDisplayText(value) {
+  const decoded = decodePcManagementModel(value);
+  if (!decoded) return String(value ?? "");
+  const itemName = String(decoded.itemName ?? "").trim();
+  return itemName ? `PC管理データ（${itemName}）` : "PC管理データ";
+}
+
+export function calculateMonthlyCost(item) {
+  return item.purchasePrice / (item.yearsOfUse * 12);
+}
+
+export function normalizeAdditionalCosts(value) {
+  if (!Array.isArray(value)) return [];
+  return value.map((cost) => ({
+    id: cost?.id || createId(),
+    amount: Number(cost?.amount ?? 0),
+    memo: String(cost?.memo ?? ""),
+    createdAt: Number.isFinite(Number(cost?.createdAt)) ? Number(cost.createdAt) : null,
+  }));
+}
+
+export function calculateAdditionalCostTotal(item) {
+  return normalizeAdditionalCosts(item.additionalCosts).reduce((total, cost) => {
+    if (!Number.isFinite(cost.amount)) return total;
+    return total + cost.amount;
+  }, 0);
+}
+
+export function calculateMonthlyCostWithAdditionalCosts(item) {
+  return (item.purchasePrice + calculateAdditionalCostTotal(item)) / (item.yearsOfUse * 12);
+}
+
+export function calculateUsageMonths(purchaseDate, endOfUseDate) {
+  if (!purchaseDate || !endOfUseDate) return null;
+  const startDate = new Date(`${purchaseDate}T00:00:00`);
+  const endDate = new Date(`${endOfUseDate}T00:00:00`);
+  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) return null;
+  if (endDate < startDate) return 0;
+
+  let months =
+    (endDate.getFullYear() - startDate.getFullYear()) * 12 +
+    (endDate.getMonth() - startDate.getMonth());
+  if (endDate.getDate() < startDate.getDate()) months -= 1;
+  return Math.max(months, 1);
+}
+
+export function calculateActualMonthlyCost(item) {
+  const usageMonths = calculateUsageMonths(item.purchaseDate, item.endOfUseDate);
+  if (!usageMonths) return null;
+  return (item.purchasePrice + calculateAdditionalCostTotal(item)) / usageMonths;
+}
+
+export function createId() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
+}
+
+function normalizeStoredItem(item) {
+  return {
+    id: item.id,
+    name: item.name ?? "",
+    model: item.model ?? "",
+    category: normalizeCategory(item.category),
+    sourceType: item.sourceType ?? "",
+    purchaseDate: item.purchaseDate ?? "",
+    purchasePrice: Number(item.purchasePrice ?? 0),
+    yearsOfUse: Number(item.yearsOfUse ?? 0),
+    endOfUseDate: item.endOfUseDate ?? "",
+    hideFromTimeline: Boolean(item.hideFromTimeline),
+    additionalCosts: normalizeAdditionalCosts(item.additionalCosts),
+    createdAt: item.createdAt ?? null,
+    updatedAt: item.updatedAt ?? null,
+  };
+}
+
+function sortStoredItems(items) {
+  items.sort((a, b) => {
+    const dateCompare = String(b.purchaseDate).localeCompare(String(a.purchaseDate));
+    if (dateCompare !== 0) return dateCompare;
+    const bUpdatedAt = Number(b.updatedAt?.seconds ?? b.updatedAt ?? 0);
+    const aUpdatedAt = Number(a.updatedAt?.seconds ?? a.updatedAt ?? 0);
+    return bUpdatedAt - aUpdatedAt;
+  });
+  return items;
+}
+
+export async function loadItems(_uid) {
+  return sortStoredItems((await loadLocalRecords(LOCAL_DURABLE_ITEMS_STORE)).map(normalizeStoredItem));
+}
+
+export async function loadItem(_uid, itemId) {
+  const item = await loadLocalRecord(LOCAL_DURABLE_ITEMS_STORE, itemId);
+  return item ? normalizeStoredItem(item) : null;
+}
+
+export async function saveItem(_uid, item) {
+  if (!item.id) item.id = createId();
+  const existing = await loadLocalRecord(LOCAL_DURABLE_ITEMS_STORE, item.id);
+  await saveLocalRecord(LOCAL_DURABLE_ITEMS_STORE, normalizeStoredItem({
+    ...existing,
+    id: item.id,
+    name: item.name,
+    model: item.model,
+    category: item.category,
+    purchaseDate: item.purchaseDate,
+    purchasePrice: item.purchasePrice,
+    yearsOfUse: item.yearsOfUse,
+    endOfUseDate: item.endOfUseDate,
+    hideFromTimeline: Boolean(item.hideFromTimeline),
+    additionalCosts: normalizeAdditionalCosts(item.additionalCosts),
+    createdAt: existing?.createdAt ?? Date.now(),
+    updatedAt: Date.now(),
+  }));
+}
+
+export async function removeItem(_uid, itemId) {
+  await removeLocalRecord(LOCAL_DURABLE_ITEMS_STORE, itemId);
+}
+
+export function validateItem(item) {
+  if (!item.name.trim()) return "商品名を入力してください。";
+  if (!item.model.trim()) return "型番を入力してください。";
+  if (normalizeCategory(item.category) !== item.category) return "分類を選択してください。";
+  if (!item.purchaseDate) return "購入日を入力してください。";
+  if (!Number.isFinite(item.purchasePrice) || item.purchasePrice < 0) return "購入価格は0以上で入力してください。";
+  if (!Number.isFinite(item.yearsOfUse) || item.yearsOfUse <= 0) return "使用年数は1以上で入力してください。";
+  if (item.endOfUseDate && calculateUsageMonths(item.purchaseDate, item.endOfUseDate) === 0) {
+    return "使用終了日は購入日以降の日付を入力してください。";
+  }
+  for (const cost of normalizeAdditionalCosts(item.additionalCosts)) {
+    if (!Number.isFinite(cost.amount) || cost.amount < 0) {
+      return "追加費用の金額は0以上で入力してください。";
+    }
+  }
+  return null;
+}
+
+export function firebaseErrorMessage(error, fallback) {
+  return error?.message || fallback;
+}
+
+export function escapeHtml(value) {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
